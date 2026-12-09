@@ -3,6 +3,19 @@
 > **Use this when:** Setup fails early (before the compatibility scan or file copy) on an in-place upgrade, especially with an **Evaluation** ISO.
 > **Platforms:** Windows Server 2016 Standard (14393) → Windows Server 2025  ·  **Effort:** 1–3 h  ·  **Risk:** Medium (always test on a clone)
 
+## Contents
+- [Repository contents](#repository-contents)
+- [1. Overview & scope](#1-overview--scope)
+- [2. Review / discovery](#2-review--discovery)
+- [3. Planning](#3-planning)
+- [4. Deployment / configuration](#4-deployment--configuration)
+- [5. Validation & testing](#5-validation--testing)
+- [6. Rollback](#6-rollback)
+- [7. Findings & exceptions](#7-findings--exceptions)
+- [8. Lessons learned](#8-lessons-learned)
+- [9. Close-out](#9-close-out)
+- [References](#references)
+
 ## Repository contents
 This repo started as the fix for `0xC1900215` (sections 1–9 below) and now covers the whole upgrade.
 
@@ -17,11 +30,10 @@ This repo started as the fix for `0xC1900215` (sections 1–9 below) and now cov
 | [`scripts/Invoke-UpgradeCompatScan.ps1`](scripts/Invoke-UpgradeCompatScan.ps1) | Compatibility scan only, with exit-code decoding |
 | [`scripts/Get-SetupLogSummary.ps1`](scripts/Get-SetupLogSummary.ps1) | Pull the useful lines out of the Panther logs and CompatData blocks |
 
-
 ---
 
 ## 1. Overview & scope
-Find out why Setup can't choose an upgrade target, fix the media/command line, and run a **compatibility scan only** before any real upgrade.
+Find out why Setup can't choose an upgrade target, fix the media/command line, and run a **compatibility scan only** before any real upgrade. For the whole upgrade (pre-checks → scan → upgrade night → post-checks) follow [Full upgrade sequence](#full-upgrade-sequence) and [`docs/upgrade-runbook.md`](docs/upgrade-runbook.md).
 
 ---
 
@@ -32,6 +44,12 @@ Find out why Setup can't choose an upgrade target, fix the media/command line, a
 
 ```powershell
 Select-String -Path 'C:\$WINDOWS.~BT\Sources\Panther\setupact.log' -Pattern 'SkuLib|0xC1900215|EditionID|ImageIndex|EI.cfg' | Select -Last 50
+```
+
+Or let the script pull the useful lines and CompatData blocks:
+```powershell
+.\scripts\Get-SetupLogSummary.ps1                                  # default: C:\$WINDOWS.~BT\Sources\Panther, last 60 lines
+.\scripts\Get-SetupLogSummary.ps1 -Panther 'C:\Windows\Panther' -Last 80   # after a rollback
 ```
 
 ### Media check
@@ -66,7 +84,28 @@ Note each index: **Edition** (Standard / Datacenter / *Eval*) and **Installation
    ```cmd
    setup.exe /Auto Upgrade /Compat ScanOnly /PKey <TARGET_EDITION_KEY> /ImageIndex 2 /DynamicUpdate Disable /Quiet /NoReboot
    ```
-   Or use [`Invoke-UpgradeCompatScan.ps1`](scripts/Invoke-UpgradeCompatScan.ps1), which also decodes the exit code.
+   Or use [`Invoke-UpgradeCompatScan.ps1`](scripts/Invoke-UpgradeCompatScan.ps1), which also decodes the exit code:
+```powershell
+.\scripts\Invoke-UpgradeCompatScan.ps1 -MediaRoot D:\ -ImageIndex 2 -ProductKey <TARGET_EDITION_KEY>
+```
+
+### Full upgrade sequence
+1. **Pre-checks** (version, edition, install type, disk space, pending reboot, roles, DC, BitLocker, agents):
+   ```powershell
+   .\scripts\Test-UpgradeReadiness.ps1 -MinFreeGB 40
+   ```
+   Domain controllers: replace rather than upgrade in place; see [`docs/domain-controller-upgrade.md`](docs/domain-controller-upgrade.md). Hyper-V, file, print, IIS, RDS, SQL and agents: [`docs/role-specific-notes.md`](docs/role-specific-notes.md).
+2. **Baseline before** (roles, services, ports, shares, tasks, IP config, apps):
+   ```powershell
+   .\scripts\Export-ServerBaseline.ps1 -Path \\fileserver\it\baselines\APP01-before.json
+   ```
+3. **Snapshot / backup**, then the compatibility scan above. Continue only on `0xC1900210`.
+4. **Upgrade** in the change window: the same `setup.exe` line without `/Compat ScanOnly` and `/NoReboot`.
+5. **Baseline after** and compare:
+   ```powershell
+   .\scripts\Export-ServerBaseline.ps1 -Path \\fileserver\it\baselines\APP01-after.json
+   .\scripts\Compare-ServerBaseline.ps1 -Before .\APP01-before.json -After .\APP01-after.json
+   ```
 
 ---
 
@@ -100,5 +139,22 @@ Within the rollback window, Setup can roll back automatically if the upgrade fai
 2. Always pass `/PKey` and `/ImageIndex` explicitly on multi-image media.
 3. Source licensed media at project kickoff, not on upgrade night.
 
-## 9. Handover
-Scan result, chosen image index, licensing record, post-upgrade checklist.
+## 9. Close-out
+- [ ] Compatibility scan result and the chosen image index recorded
+- [ ] Licensing record (media source, key type, activation status from `slmgr /dlv`)
+- [ ] Before/after baselines and the comparison saved
+- [ ] Post-upgrade checklist signed off; snapshot removed after the agreed period
+
+---
+
+## References
+**Microsoft Learn**
+- [Install, upgrade or migrate Windows Server](https://learn.microsoft.com/windows-server/get-started/install-upgrade-migrate) · [Perform an in-place upgrade](https://learn.microsoft.com/windows-server/get-started/upgrade-in-place)
+- [Upgrade and conversion options (incl. Evaluation → retail)](https://learn.microsoft.com/windows-server/get-started/upgrade-conversion-options)
+- [Windows Setup command-line options](https://learn.microsoft.com/windows-hardware/manufacture/desktop/windows-setup-command-line-options)
+- [Edition configuration and product ID files (EI.cfg, PID.txt)](https://learn.microsoft.com/windows-hardware/manufacture/desktop/windows-setup-edition-configuration-and-product-id-files--eicfg-and-pidtxt)
+- [Take an inventory of an image with DISM](https://learn.microsoft.com/windows-hardware/manufacture/desktop/take-inventory-of-an-image-or-component-using-dism)
+- [Resolve Windows upgrade errors](https://learn.microsoft.com/windows/deployment/upgrade/resolve-windows-upgrade-errors) · [Upgrade error codes](https://learn.microsoft.com/troubleshoot/windows-client/setup-upgrade-and-drivers/windows-10-upgrade-error-codes) · [Setup log files](https://learn.microsoft.com/windows/deployment/upgrade/log-files)
+- [KMS client activation keys (GVLKs)](https://learn.microsoft.com/windows-server/get-started/kms-client-activation-keys) · [slmgr.vbs options](https://learn.microsoft.com/windows-server/get-started/activation-slmgr-vbs-options)
+- [Upgrade domain controllers](https://learn.microsoft.com/windows-server/identity/ad-ds/deploy/upgrade-domain-controllers)
+- [Windows Server release information](https://learn.microsoft.com/windows/release-health/windows-server-release-info)
