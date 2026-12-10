@@ -3,6 +3,13 @@
 > **Use this when:** Setup fails early (before the compatibility scan or file copy) on an in-place upgrade, especially with an **Evaluation** ISO.
 > **Platforms:** Windows Server 2016 Standard (14393) → Windows Server 2025  ·  **Effort:** 1–3 h  ·  **Risk:** Medium (always test on a clone)
 
+> [!NOTE]
+> **In plain words:** Upgrading a Windows Server in place (keeping its apps and settings) sometimes fails right at the start with an unhelpful message, especially with the evaluation download. This guide finds out why Setup can't choose an upgrade path, fixes the install media or command, and runs a safe compatibility check before the real upgrade.
+>
+> **Who it helps:** Admins upgrading 2016-era servers to Windows Server 2025.  
+> **What you end up with:** A successful compatibility scan and a tested plan for the upgrade night.  
+> **Real-world size:** 1–3 hours. Always try it on a copy of the server first.
+
 **At a glance**
 
 ```mermaid
