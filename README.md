@@ -3,6 +3,17 @@
 > **Use this when:** Setup fails early (before the compatibility scan or file copy) on an in-place upgrade, especially with an **Evaluation** ISO.
 > **Platforms:** Windows Server 2016 Standard (14393) → Windows Server 2025  ·  **Effort:** 1–3 h  ·  **Risk:** Medium (always test on a clone)
 
+**At a glance**
+
+```mermaid
+flowchart LR
+  A["Setup fails early"] --> B["Read setup logs<br/>Panther"]
+  B --> C["Fix blockers:<br/>disk, drivers, media"]
+  C --> D["Run setup again"]
+  D --> E["Windows Server 2025"]
+  E --> F["Post-upgrade checks"]
+```
+
 ## Contents
 - [Repository contents](#repository-contents)
 - [1. Overview & scope](#1-overview--scope)
