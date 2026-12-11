@@ -165,6 +165,15 @@ Within the rollback window, Setup can roll back automatically if the upgrade fai
 
 ---
 
+## Symptoms and error messages this guide helps with
+
+If you searched for one of these, you're in the right place:
+
+- **In-place upgrade Windows Server 2016, 2019 or 2022 to 2025**: Supported paths and prechecks.
+- **Windows Server setup compatibility report blocks the upgrade**: Reading the report.
+- **In-place upgrade of a domain controller**: AD prep and safer alternatives.
+- **Rollback plan if a Windows Server upgrade fails**: Backups and snapshots.
+
 ## References
 **Microsoft Learn**
 - [Install, upgrade or migrate Windows Server](https://learn.microsoft.com/windows-server/get-started/install-upgrade-migrate) · [Perform an in-place upgrade](https://learn.microsoft.com/windows-server/get-started/upgrade-in-place)
